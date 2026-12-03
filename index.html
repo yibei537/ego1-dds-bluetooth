@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101823">
+  <meta name="description" content="通过板载 BLE 控制 EGO1 的 DDS 频率、波形、方波占空比和数码管页面。">
+  <title>EGO1 蓝牙波形控制台</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <p class="device-label">EGO1 <span></span> DDS 波形发生器</p>
+        <h1>蓝牙波形控制台</h1>
+      </div>
+      <div id="connection-badge" class="badge" data-connected="false"><span></span><span id="connection-text">未连接</span></div>
+    </header>
+
+    <section class="connection panel" aria-labelledby="connection-title">
+      <div>
+        <h2 id="connection-title">开发板连接</h2>
+        <p id="connection-detail" role="status">板上将 SW8.4 拨上、SW8.3 拨下，再连接蓝牙。</p>
+      </div>
+      <div class="connection-actions">
+        <button class="primary" id="connect">连接蓝牙</button>
+        <button class="secondary" id="disconnect" hidden>断开</button>
+      </div>
+      <details class="ble-settings">
+        <summary>蓝牙服务设置</summary>
+        <div class="settings-grid">
+          <label>服务 UUID <input id="service" value="FFE0" spellcheck="false" autocapitalize="none"></label>
+          <label>可写特征 UUID <input id="characteristic" value="FFE1" spellcheck="false" autocapitalize="none"></label>
+        </div>
+        <p>两个值按实板的 BLE 扫描结果填写，修改后重新连接。</p>
+      </details>
+    </section>
+
+    <div class="workspace">
+      <section class="panel instrument" aria-labelledby="frequency-title">
+        <div class="section-heading">
+          <h2 id="frequency-title">频率设定</h2>
+          <span class="sampling">100 kHz 采样率</span>
+        </div>
+        <form id="frequency-form">
+          <label for="frequency">目标频率（0–6226 Hz，步进 1 Hz）</label>
+          <div class="frequency-row">
+            <div class="frequency-input"><input id="frequency" type="number" inputmode="numeric" min="0" max="6226" step="1" value="977" required><span>Hz</span></div>
+            <button class="primary command" id="frequency-button" type="submit" disabled>设置频率</button>
+          </div>
+        </form>
+        <form id="amplitude-form" class="control-group">
+          <label for="amplitude">幅度（0.1–1.5 V，半峰峰值）</label>
+          <div class="frequency-row">
+            <div class="frequency-input"><input id="amplitude" type="number" inputmode="decimal" min="0.1" max="1.5" step="0.1" value="1.5" required><span>V</span></div>
+            <button class="primary command" type="submit" disabled>设置幅度</button>
+          </div>
+        </form>
+        <div class="readout">
+          <div><span class="readout-label">最近设置</span><div class="digits"><output id="readback">00000977</output><span>Hz</span></div></div>
+          <div class="step"><span class="readout-label">设定步进</span><output id="step">1 Hz</output></div>
+        </div>
+        <div class="guide-readout" role="status" id="frequency-hint">请使用支持 1 Hz 设置的 FPGA 下载文件。</div>
+        <div class="scope">
+          <div class="scope-caption"><span id="preview-name">正弦波</span><span>波形示意</span></div>
+          <canvas id="waveform" role="img" aria-label="当前所选波形的示意图"></canvas>
+          <div class="scope-footer"><span>J2 输出</span><span id="preview-detail">普通 DDS</span></div>
+        </div>
+      </section>
+
+      <section class="panel controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">波形与显示</h2>
+        <div class="control-group">
+          <p class="control-label" id="mode-label">输出模式</p>
+          <div class="choices four" role="group" aria-labelledby="mode-label">
+            <button class="choice command" data-group="mode" data-value="0" aria-pressed="true" disabled>普通 DDS</button>
+            <button class="choice command" data-group="mode" data-value="1" aria-pressed="false" disabled>扫频</button>
+            <button class="choice command" data-group="mode" data-value="2" aria-pressed="false" disabled>AM</button>
+            <button class="choice command" data-group="mode" data-value="3" aria-pressed="false" disabled>FM</button>
+            <button class="choice command" data-group="mode" data-value="4" aria-pressed="false" disabled>FSK</button>
+            <button class="choice command" data-group="mode" data-value="5" aria-pressed="false" disabled>OOK</button>
+            <button class="choice command" data-group="mode" data-value="6" aria-pressed="false" disabled>BPSK</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <p class="control-label" id="wave-label">普通／扫频波形</p>
+          <div class="choices four" role="group" aria-labelledby="wave-label">
+            <button class="choice command" data-group="wave" data-value="0" aria-pressed="true" disabled>正弦</button>
+            <button class="choice command" data-group="wave" data-value="1" aria-pressed="false" disabled>三角</button>
+            <button class="choice command" data-group="wave" data-value="2" aria-pressed="false" disabled>锯齿</button>
+            <button class="choice command" data-group="wave" data-value="3" aria-pressed="false" disabled>方波</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <p class="control-label" id="duty-label">方波占空比</p>
+          <div class="choices three" role="group" aria-labelledby="duty-label">
+            <button class="choice command" data-group="duty" data-value="1" aria-pressed="false" disabled>25%</button>
+            <button class="choice command" data-group="duty" data-value="0" aria-pressed="true" disabled>50%</button>
+            <button class="choice command" data-group="duty" data-value="2" aria-pressed="false" disabled>75%</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <p class="control-label" id="page-label">板载数码管</p>
+          <div class="choices three" role="group" aria-labelledby="page-label">
+            <button class="choice command" data-group="page" data-value="0" aria-pressed="true" disabled>学号</button>
+            <button class="choice command" data-group="page" data-value="1" aria-pressed="false" disabled>理论频率</button>
+            <button class="choice command" data-group="page" data-value="2" aria-pressed="false" disabled>测量频率</button>
+            <button class="choice command" data-group="page" data-value="3" aria-pressed="false" disabled>解调结果</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <p class="control-label" id="baseband-label">AM／FM 的 J2 输出</p>
+          <div class="choices three" role="group" aria-labelledby="baseband-label">
+            <button class="choice command" data-group="baseband" data-value="0" aria-pressed="true" disabled>调制波</button>
+            <button class="choice command" data-group="baseband" data-value="1" aria-pressed="false" disabled>恢复基带</button>
+          </div>
+        </div>
+        <div class="control-footer">
+          <button class="secondary command" id="reset" disabled>复位板上设置</button>
+        </div>
+      </section>
+    </div>
+
+    <footer><p id="message" role="status" aria-live="polite">幅度需 07B 或更新版，扫频需 08，AM／FM 需 09。发送后在板上核对。</p><output id="wire-command" hidden></output></footer>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
