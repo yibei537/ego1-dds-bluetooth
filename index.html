@@ -103,6 +103,13 @@
             <button class="choice command" data-group="duty" data-value="2" aria-pressed="false" disabled>75%</button>
           </div>
         </div>
+        <div class="control-group" id="external-demod-controls" hidden>
+          <p class="control-label" id="external-demod-label">外部信号识别与解调</p>
+          <div class="choices three" role="group" aria-labelledby="external-demod-label">
+            <button class="choice command" data-group="externalDemod" data-value="1" aria-pressed="false" disabled>开启</button>
+            <button class="choice command" data-group="externalDemod" data-value="0" aria-pressed="true" disabled>关闭</button>
+          </div>
+        </div>
         <div class="control-group">
           <p class="control-label" id="page-label">板载数码管</p>
           <div class="choices three" role="group" aria-labelledby="page-label">
@@ -125,7 +132,7 @@
       </section>
     </div>
 
-    <footer><p id="message" role="status" aria-live="polite">外接测量需实验 10 固件及扩展板。发送后在板上核对。</p><output id="wire-command" hidden></output></footer>
+    <footer><p id="message" role="status" aria-live="polite">外部识别和解调需实验 11 固件及扩展板。</p><output id="wire-command" hidden></output></footer>
   </main>
   <script type="module" src="./app.mjs"></script>
 </body>

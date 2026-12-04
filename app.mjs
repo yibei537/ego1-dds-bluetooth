@@ -16,6 +16,7 @@ const labels = {
   duty: ["50%", "25%", "75%"],
   page: ["学号", "理论频率", "测量频率", "解调结果"],
   baseband: ["调制波", "恢复基带"],
+  externalDemod: ["关闭外部识别", "开启外部识别"],
 };
 let settings = defaults();
 let device = null;
@@ -37,8 +38,9 @@ function externalMeasurement() {
 
 function choiceLabel(group, value) {
   if (group === "page" && externalMeasurement()) {
+    if (value === 0) return "信号类型";
     if (value === 1) return "外测频率";
-    if (value === 2) return "外测幅度";
+    if (value === 2) return "外测峰峰值";
   }
   return labels[group][value];
 }
@@ -54,9 +56,12 @@ function refreshConnection(detail) {
   for (const button of commands) {
     const demodOnly = button.dataset.group === "baseband" ||
       (button.dataset.group === "page" && button.dataset.value === "3");
-    const idPageHidden = externalMeasurement() &&
+    const measuring = externalMeasurement();
+    const externalOnly = button.dataset.group === "externalDemod";
+    const typeUnavailable = measuring && !settings.externalDemod &&
       button.dataset.group === "page" && button.dataset.value === "0";
-    button.disabled = !ready || busy || idPageHidden || (demodOnly && !amOrFm());
+    button.disabled = !ready || busy || typeUnavailable ||
+      (externalOnly && !measuring) || (demodOnly && !amOrFm());
   }
   if (detail) byId("connection-detail").textContent = detail;
 }
@@ -165,7 +170,9 @@ async function apply(group, value) {
 
 function renderHint() {
   if (externalMeasurement()) {
-    byId("frequency-hint").textContent = "将信号源接扩展板 A/D 输入。选择外测频率或外测幅度，在板载数码管读取 Hz 或峰峰值。";
+    byId("frequency-hint").textContent = settings.externalDemod
+      ? "结果看板载数码管。正弦可切换频率与峰峰值，AM 显示调制度，FM 显示峰值频偏。"
+      : "选择外测频率或外测峰峰值，在板载数码管读取结果。";
     return;
   }
   if (settings.mode === 1) {
@@ -236,6 +243,7 @@ function render() {
   byId("frequency-title").textContent = measuring ? "外接信号测量" : "频率设定";
   byId("sampling-rate").textContent = measuring ? "10 MHz ADC" : "100 kHz 采样率";
   byId("dds-settings").hidden = measuring;
+  byId("external-demod-controls").hidden = !measuring;
   byId("waveform-preview").hidden = measuring;
   const plan = frequencyInfo(settings.frequency);
   const fallbackCarrier = amOrFm() && (plan.hz < 1000 || plan.hz > 4000);
@@ -249,7 +257,7 @@ function render() {
   for (const button of choices) {
     const { group, value } = button.dataset;
     button.setAttribute("aria-pressed", String(settings[group] === Number(value)));
-    if (group === "page" && (value === "1" || value === "2"))
+    if (group === "page" && value !== "3")
       button.textContent = choiceLabel(group, Number(value));
   }
   renderHint();

@@ -4,6 +4,7 @@ const groups = {
   duty: ["D", [0, 1, 2]],
   page: ["P", [0, 1, 2, 3]],
   baseband: ["B", [0, 1]],
+  externalDemod: ["E", [0, 1]],
 };
 
 export function frequencyInfo(hz) {
@@ -36,7 +37,7 @@ export function normalizeUuid(input) {
 }
 
 export function defaults() {
-  return { frequency: 977, amplitude: 15, mode: 0, wave: 0, duty: 0, page: 0, baseband: 0 };
+  return { frequency: 977, amplitude: 15, mode: 0, wave: 0, duty: 0, page: 0, baseband: 0, externalDemod: 0 };
 }
 
 export function updateSettings(state, group, value) {
@@ -46,8 +47,10 @@ export function updateSettings(state, group, value) {
   if (group === "wave" && state.mode !== 1) next.mode = 0;
   if (next.mode !== state.mode) {
     next.baseband = 0;
-    if (next.mode === 7) next.page = 1;
+    next.externalDemod = Number(next.mode === 7);
+    if (next.mode === 7) next.page = 0;
   }
+  if (group === "externalDemod" && state.mode === 7) next.page = value ? 0 : 1;
   if (next.mode !== 2 && next.mode !== 3 && next.page === 3) next.page = 0;
   return next;
 }
