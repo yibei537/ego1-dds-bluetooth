@@ -41,28 +41,30 @@
       <section class="panel instrument" aria-labelledby="frequency-title">
         <div class="section-heading">
           <h2 id="frequency-title">频率设定</h2>
-          <span class="sampling">100 kHz 采样率</span>
+          <span class="sampling" id="sampling-rate">100 kHz 采样率</span>
         </div>
-        <form id="frequency-form">
-          <label for="frequency">目标频率（0–6226 Hz，步进 1 Hz）</label>
-          <div class="frequency-row">
-            <div class="frequency-input"><input id="frequency" type="number" inputmode="numeric" min="0" max="6226" step="1" value="977" required><span>Hz</span></div>
-            <button class="primary command" id="frequency-button" type="submit" disabled>设置频率</button>
+        <div id="dds-settings">
+          <form id="frequency-form">
+            <label for="frequency">目标频率（0–6226 Hz，步进 1 Hz）</label>
+            <div class="frequency-row">
+              <div class="frequency-input"><input id="frequency" type="number" inputmode="numeric" min="0" max="6226" step="1" value="977" required><span>Hz</span></div>
+              <button class="primary command" id="frequency-button" type="submit" disabled>设置频率</button>
+            </div>
+          </form>
+          <form id="amplitude-form" class="control-group">
+            <label for="amplitude">幅度（0.1–1.5 V，半峰峰值）</label>
+            <div class="frequency-row">
+              <div class="frequency-input"><input id="amplitude" type="number" inputmode="decimal" min="0.1" max="1.5" step="0.1" value="1.5" required><span>V</span></div>
+              <button class="primary command" type="submit" disabled>设置幅度</button>
+            </div>
+          </form>
+          <div class="readout">
+            <div><span class="readout-label">最近设置</span><div class="digits"><output id="readback">00000977</output><span>Hz</span></div></div>
+            <div class="step"><span class="readout-label">设定步进</span><output id="step">1 Hz</output></div>
           </div>
-        </form>
-        <form id="amplitude-form" class="control-group">
-          <label for="amplitude">幅度（0.1–1.5 V，半峰峰值）</label>
-          <div class="frequency-row">
-            <div class="frequency-input"><input id="amplitude" type="number" inputmode="decimal" min="0.1" max="1.5" step="0.1" value="1.5" required><span>V</span></div>
-            <button class="primary command" type="submit" disabled>设置幅度</button>
-          </div>
-        </form>
-        <div class="readout">
-          <div><span class="readout-label">最近设置</span><div class="digits"><output id="readback">00000977</output><span>Hz</span></div></div>
-          <div class="step"><span class="readout-label">设定步进</span><output id="step">1 Hz</output></div>
         </div>
         <div class="guide-readout" role="status" id="frequency-hint">请使用支持 1 Hz 设置的 FPGA 下载文件。</div>
-        <div class="scope">
+        <div class="scope" id="waveform-preview">
           <div class="scope-caption"><span id="preview-name">正弦波</span><span>波形示意</span></div>
           <canvas id="waveform" role="img" aria-label="当前所选波形的示意图"></canvas>
           <div class="scope-footer"><span>J2 输出</span><span id="preview-detail">普通 DDS</span></div>
@@ -72,7 +74,7 @@
       <section class="panel controls" aria-labelledby="controls-title">
         <h2 id="controls-title">波形与显示</h2>
         <div class="control-group">
-          <p class="control-label" id="mode-label">输出模式</p>
+          <p class="control-label" id="mode-label">工作模式</p>
           <div class="choices four" role="group" aria-labelledby="mode-label">
             <button class="choice command" data-group="mode" data-value="0" aria-pressed="true" disabled>普通 DDS</button>
             <button class="choice command" data-group="mode" data-value="1" aria-pressed="false" disabled>扫频</button>
@@ -81,6 +83,7 @@
             <button class="choice command" data-group="mode" data-value="4" aria-pressed="false" disabled>FSK</button>
             <button class="choice command" data-group="mode" data-value="5" aria-pressed="false" disabled>OOK</button>
             <button class="choice command" data-group="mode" data-value="6" aria-pressed="false" disabled>BPSK</button>
+            <button class="choice command" data-group="mode" data-value="7" aria-pressed="false" disabled>外接测量</button>
           </div>
         </div>
         <div class="control-group">
@@ -122,7 +125,7 @@
       </section>
     </div>
 
-    <footer><p id="message" role="status" aria-live="polite">幅度需 07B 或更新版，扫频需 08，AM／FM 需 09。发送后在板上核对。</p><output id="wire-command" hidden></output></footer>
+    <footer><p id="message" role="status" aria-live="polite">外接测量需实验 10 固件及扩展板。发送后在板上核对。</p><output id="wire-command" hidden></output></footer>
   </main>
   <script type="module" src="./app.mjs"></script>
 </body>

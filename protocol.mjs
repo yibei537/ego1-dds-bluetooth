@@ -1,5 +1,5 @@
 const groups = {
-  mode: ["M", [0, 1, 2, 3, 4, 5, 6]],
+  mode: ["M", [0, 1, 2, 3, 4, 5, 6, 7]],
   wave: ["W", [0, 1, 2, 3]],
   duty: ["D", [0, 1, 2]],
   page: ["P", [0, 1, 2, 3]],
@@ -44,7 +44,10 @@ export function updateSettings(state, group, value) {
   if (group === "reset") return defaults();
   const next = { ...state, [group]: value };
   if (group === "wave" && state.mode !== 1) next.mode = 0;
-  if (next.mode !== state.mode) next.baseband = 0;
+  if (next.mode !== state.mode) {
+    next.baseband = 0;
+    if (next.mode === 7) next.page = 1;
+  }
   if (next.mode !== 2 && next.mode !== 3 && next.page === 3) next.page = 0;
   return next;
 }

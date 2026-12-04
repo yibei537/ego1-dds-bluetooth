@@ -11,7 +11,7 @@ const serviceInput = byId("service");
 const characteristicInput = byId("characteristic");
 const canvas = byId("waveform");
 const labels = {
-  mode: { 0: "普通 DDS", 1: "扫频", 2: "AM", 3: "FM", 4: "FSK", 5: "OOK", 6: "BPSK" },
+  mode: { 0: "普通 DDS", 1: "扫频", 2: "AM", 3: "FM", 4: "FSK", 5: "OOK", 6: "BPSK", 7: "外接测量" },
   wave: ["正弦波", "三角波", "锯齿波", "方波"],
   duty: ["50%", "25%", "75%"],
   page: ["学号", "理论频率", "测量频率", "解调结果"],
@@ -31,6 +31,18 @@ function amOrFm() {
   return settings.mode === 2 || settings.mode === 3;
 }
 
+function externalMeasurement() {
+  return settings.mode === 7;
+}
+
+function choiceLabel(group, value) {
+  if (group === "page" && externalMeasurement()) {
+    if (value === 1) return "外测频率";
+    if (value === 2) return "外测幅度";
+  }
+  return labels[group][value];
+}
+
 function refreshConnection(detail) {
   const ready = connected();
   byId("connection-badge").dataset.connected = String(ready);
@@ -42,7 +54,9 @@ function refreshConnection(detail) {
   for (const button of commands) {
     const demodOnly = button.dataset.group === "baseband" ||
       (button.dataset.group === "page" && button.dataset.value === "3");
-    button.disabled = !ready || busy || (demodOnly && !amOrFm());
+    const idPageHidden = externalMeasurement() &&
+      button.dataset.group === "page" && button.dataset.value === "0";
+    button.disabled = !ready || busy || idPageHidden || (demodOnly && !amOrFm());
   }
   if (detail) byId("connection-detail").textContent = detail;
 }
@@ -137,7 +151,7 @@ async function apply(group, value) {
     render();
     const label = group === "frequency" ? value + " Hz"
       : group === "amplitude" ? (value / 10).toFixed(1) + " V"
-      : group === "reset" ? "复位" : labels[group][value];
+      : group === "reset" ? "复位" : choiceLabel(group, value);
     byId("message").textContent = "已通过蓝牙发送 " + label + "。请在板上核对效果。";
     byId("wire-command").textContent = line.trimEnd();
     byId("wire-command").hidden = false;
@@ -150,6 +164,10 @@ async function apply(group, value) {
 }
 
 function renderHint() {
+  if (externalMeasurement()) {
+    byId("frequency-hint").textContent = "将信号源接扩展板 A/D 输入。选择外测频率或外测幅度，在板载数码管读取 Hz 或峰峰值。";
+    return;
+  }
   if (settings.mode === 1) {
     byId("frequency-hint").textContent = "扫频按 K=1～200 自动循环，输入的 Hz 会保存供其他模式使用。";
     return;
@@ -214,6 +232,11 @@ function plot() {
 }
 
 function render() {
+  const measuring = externalMeasurement();
+  byId("frequency-title").textContent = measuring ? "外接信号测量" : "频率设定";
+  byId("sampling-rate").textContent = measuring ? "10 MHz ADC" : "100 kHz 采样率";
+  byId("dds-settings").hidden = measuring;
+  byId("waveform-preview").hidden = measuring;
   const plan = frequencyInfo(settings.frequency);
   const fallbackCarrier = amOrFm() && (plan.hz < 1000 || plan.hz > 4000);
   byId("readback").textContent = settings.mode === 4 ? "0977 / 1953"
@@ -224,10 +247,13 @@ function render() {
     : settings.mode <= 1 && settings.wave === 3 ? "占空比 " + labels.duty[settings.duty]
     : settings.mode <= 1 ? labels.mode[settings.mode] : "每 20 ms 交替";
   for (const button of choices) {
-    button.setAttribute("aria-pressed", String(settings[button.dataset.group] === Number(button.dataset.value)));
+    const { group, value } = button.dataset;
+    button.setAttribute("aria-pressed", String(settings[group] === Number(value)));
+    if (group === "page" && (value === "1" || value === "2"))
+      button.textContent = choiceLabel(group, Number(value));
   }
   renderHint();
-  plot();
+  if (!measuring) plot();
 }
 
 connectButton.addEventListener("click", connect);
