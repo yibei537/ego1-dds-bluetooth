@@ -42,6 +42,13 @@ form label,.control-label{font-size:.89rem;font-weight:600;color:#bfd0de}
 .step{min-width:3.6rem;text-align:right}
 .step output{display:block;font:600 1.6rem var(--mono);color:var(--signal)}
 .guide-readout{margin:.55rem 0 .85rem;font-size:.87rem;min-height:1.36rem}
+#handdraw-slot{margin:.5rem 0 .75rem}
+#handdraw-editor{margin-top:.8rem;border:1px solid var(--line);border-radius:.65rem;padding:.75rem;background:#0d1722}
+.draw-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.4rem;margin-bottom:.65rem}
+.draw-head h3{font-size:1rem;margin:0}.draw-head span,.draw-status{font-size:.8rem;color:var(--muted)}
+#handdraw-pad{height:clamp(165px,33vw,235px);border:1px solid #315065;border-radius:.5rem;background:#101f2c;touch-action:none;cursor:crosshair}
+.draw-actions{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.65rem}
+.draw-status{margin-top:.5rem;min-height:1.2rem}
 .scope{overflow:hidden;border:1px solid var(--line);border-radius:.65rem;background:#0d1722}
 .scope-caption,.scope-footer{display:flex;justify-content:space-between;padding:.42rem .68rem;color:var(--muted);font-size:.84rem}
 .scope-caption span:first-child{color:var(--signal)}

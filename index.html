@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101823">
   <meta name="description" content="通过板载 BLE 控制 EGO1 的 DDS 频率、波形、方波占空比和数码管页面。">
   <title>EGO1 蓝牙波形控制台</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=12">
 </head>
 <body>
   <main class="shell">
@@ -64,6 +64,21 @@
           </div>
         </div>
         <div class="guide-readout" role="status" id="frequency-hint">请使用支持 1 Hz 设置的 FPGA 下载文件。</div>
+        <div id="handdraw-slot">
+          <button class="secondary" id="handdraw-toggle" type="button" aria-expanded="false" aria-controls="handdraw-editor">手绘波形</button>
+          <section id="handdraw-editor" aria-labelledby="handdraw-title" hidden>
+            <div class="draw-head">
+              <h3 id="handdraw-title">画一个周期</h3>
+              <span>左到右为时间 · J2 循环输出</span>
+            </div>
+            <canvas id="handdraw-pad" aria-label="手绘波形画板" tabindex="0"></canvas>
+            <div class="draw-actions">
+              <button class="secondary" id="handdraw-clear" type="button">清空</button>
+              <button class="primary command" id="handdraw-send" type="button" disabled>发送并播放</button>
+            </div>
+            <p class="draw-status" id="handdraw-status" role="status">用手指或鼠标绘制。回放使用上面的目标频率和幅度。</p>
+          </section>
+        </div>
         <div class="scope" id="waveform-preview">
           <div class="scope-caption"><span id="preview-name">正弦波</span><span>波形示意</span></div>
           <canvas id="waveform" role="img" aria-label="当前所选波形的示意图"></canvas>
@@ -132,8 +147,8 @@
       </section>
     </div>
 
-    <footer><p id="message" role="status" aria-live="polite">外部识别和解调需实验 11 固件及扩展板。</p><output id="wire-command" hidden></output></footer>
+    <footer><p id="message" role="status" aria-live="polite">手绘输出需实验 12 固件。</p><output id="wire-command" hidden></output></footer>
   </main>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=12"></script>
 </body>
 </html>

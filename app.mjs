@@ -1,4 +1,5 @@
 import { commandFor, defaults, frequencyInfo, normalizeUuid, updateSettings } from "./protocol.mjs";
+import { POINTS, interpolateStroke, digitize, drawingFrames } from "./handdraw.mjs";
 
 const byId = (id) => document.getElementById(id);
 const connectButton = byId("connect");
@@ -12,7 +13,7 @@ const characteristicInput = byId("characteristic");
 const canvas = byId("waveform");
 const labels = {
   mode: { 0: "普通 DDS", 1: "扫频", 2: "AM", 3: "FM", 4: "FSK", 5: "OOK", 6: "BPSK", 7: "外接测量" },
-  wave: ["正弦波", "三角波", "锯齿波", "方波"],
+  wave: ["正弦波", "三角波", "锯齿波", "方波", "手绘波形"],
   duty: ["50%", "25%", "75%"],
   page: ["学号", "理论频率", "测量频率", "解调结果"],
   baseband: ["调制波", "恢复基带"],
@@ -23,6 +24,9 @@ let device = null;
 let writable = null;
 let connecting = false;
 let busy = false;
+const drawingPad = byId("handdraw-pad");
+const drawing = new Array(POINTS);
+let drawingOpen = false, pointerId = null, lastPoint = null, uploaded = null;
 
 function connected() {
   return Boolean(device?.gatt?.connected && writable);
@@ -63,6 +67,9 @@ function refreshConnection(detail) {
     button.disabled = !ready || busy || typeUnavailable ||
       (externalOnly && !measuring) || (demodOnly && !amOrFm());
   }
+  byId("handdraw-send").disabled = !ready || busy || drawing.filter(Number.isFinite).length < 2;
+  byId("handdraw-clear").disabled = busy;
+  byId("handdraw-toggle").disabled = busy;
   if (detail) byId("connection-detail").textContent = detail;
 }
 
@@ -124,9 +131,8 @@ async function connect() {
   }
 }
 
-async function write(text) {
-  const characteristic = writable;
-  if (!connected() || busy || !characteristic) throw new Error("请先连接蓝牙。");
+async function write(text, characteristic = writable) {
+  if (!connected() || characteristic !== writable) throw new Error("请先连接蓝牙。");
   const bytes = new TextEncoder().encode(text);
   if (characteristic.properties.write && typeof characteristic.writeValueWithResponse === "function") {
     await characteristic.writeValueWithResponse(bytes);
@@ -149,6 +155,7 @@ async function apply(group, value) {
     await request;
     if (writable !== target || !connected()) throw new Error("连接已切换，请重新发送设置。");
     settings = updateSettings(settings, group, value);
+    if (group === "wave" || group === "mode" || group === "reset") drawingOpen = false;
     if (group === "reset") {
       frequency.value = String(settings.frequency);
       amplitude.value = (settings.amplitude / 10).toFixed(1);
@@ -227,6 +234,7 @@ function plot() {
     else if (settings.mode === 4) sample = Math.sin(2 * Math.PI * (pulse ? 4 * t : 2 + 8 * (t - 0.5)));
     else if (settings.mode === 5) sample = pulse ? 0 : Math.sin(u * 2 * Math.PI);
     else if (settings.mode === 6) sample = Math.sin(u * 2 * Math.PI) * (pulse ? 1 : -1);
+    else if (settings.wave === 4 && uploaded) sample = (uploaded[Math.min(POINTS-1, Math.floor(phase*POINTS))] - 128) / 128;
     else if (settings.wave === 1) sample = 1 - 4 * Math.abs(phase - 0.5);
     else if (settings.wave === 2) sample = 2 * phase - 1;
     else if (settings.wave === 3) sample = phase < [0.5, 0.25, 0.75][settings.duty] ? 1 : -1;
@@ -244,7 +252,11 @@ function render() {
   byId("sampling-rate").textContent = measuring ? "10 MHz ADC" : "100 kHz 采样率";
   byId("dds-settings").hidden = measuring;
   byId("external-demod-controls").hidden = !measuring;
-  byId("waveform-preview").hidden = measuring;
+  byId("waveform-preview").hidden = measuring || drawingOpen;
+  byId("handdraw-slot").hidden = measuring;
+  byId("handdraw-editor").hidden = !drawingOpen || measuring;
+  byId("handdraw-toggle").setAttribute("aria-expanded", String(drawingOpen && !measuring));
+  if (drawingOpen && !measuring) renderDrawing();
   const plan = frequencyInfo(settings.frequency);
   const fallbackCarrier = amOrFm() && (plan.hz < 1000 || plan.hz > 4000);
   byId("readback").textContent = settings.mode === 4 ? "0977 / 1953"
@@ -261,9 +273,120 @@ function render() {
       button.textContent = choiceLabel(group, Number(value));
   }
   renderHint();
-  if (!measuring) plot();
+  if (!measuring && !drawingOpen) plot();
 }
 
+function renderDrawing() {
+  const width = drawingPad.clientWidth;
+  const height = drawingPad.clientHeight;
+  if (!width || !height) return;
+  const dpr = window.devicePixelRatio || 1;
+  drawingPad.width = Math.round(width*dpr);
+  drawingPad.height = Math.round(height*dpr);
+  const ctx = drawingPad.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.strokeStyle = "#2a4455";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 1; i < 8; i++) {
+    ctx.moveTo(i*width/8, 0);
+    ctx.lineTo(i*width/8, height);
+  }
+  for (let i = 1; i < 4; i++) {
+    ctx.moveTo(0, i*height/4);
+    ctx.lineTo(width, i*height/4);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#69e3cc";
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  let penDown = false;
+  for (let i = 0; i < POINTS; i++) {
+    if (!Number.isFinite(drawing[i])) { penDown = false; continue; }
+    const x = i*width/(POINTS-1);
+    const y = (1-drawing[i])*height;
+    if (penDown) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+    penDown = true;
+  }
+  ctx.stroke();
+}
+
+function drawAt(event) {
+  const bounds = drawingPad.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (event.clientX-bounds.left)/bounds.width));
+  const level = 1-Math.max(0, Math.min(1, (event.clientY-bounds.top)/bounds.height));
+  const point = { index: Math.round(x*(POINTS-1)), level };
+  interpolateStroke(drawing, lastPoint || point, point);
+  lastPoint = point;
+  renderDrawing();
+  refreshConnection();
+}
+
+drawingPad.addEventListener("pointerdown", event => {
+  if (busy || pointerId !== null || event.button !== 0) return;
+  drawingPad.setPointerCapture(event.pointerId);
+  pointerId = event.pointerId;
+  lastPoint = null;
+  drawAt(event);
+});
+drawingPad.addEventListener("pointermove", event => {
+  if (event.pointerId === pointerId && !busy) drawAt(event);
+});
+function endStroke(event) {
+  if (event.pointerId !== pointerId) return;
+  pointerId = lastPoint = null;
+}
+drawingPad.addEventListener("pointerup", endStroke);
+drawingPad.addEventListener("pointercancel", endStroke);
+drawingPad.addEventListener("lostpointercapture", endStroke);
+byId("handdraw-toggle").addEventListener("click", () => {
+  drawingOpen = !drawingOpen;
+  if (drawingOpen && !uploaded) frequency.value = "1000";
+  render();
+});
+byId("handdraw-clear").addEventListener("click", () => {
+  if (busy) return;
+  drawing.fill(undefined);
+  renderDrawing();
+  refreshConnection();
+});
+
+byId("handdraw-send").addEventListener("click", async () => {
+  if (!connected() || busy || !frequency.reportValidity() || !amplitude.reportValidity()) return;
+  const status = byId("handdraw-status");
+  let samples;
+  try { samples = digitize(drawing); }
+  catch (error) { status.textContent = error.message; return; }
+  const target = writable;
+  const hz = Number(frequency.value);
+  const level = Math.round(Number(amplitude.value) * 10);
+  busy = true;
+  refreshConnection();
+  try {
+    await write(commandFor("frequency", hz), target);
+    await write(commandFor("amplitude", level), target);
+    const frames = drawingFrames(samples);
+    for (let i = 0; i < frames.length; i++) {
+      await write(frames[i], target);
+      status.textContent = "发送中 " + (i+1) + " / " + frames.length;
+      // BLE 写成功后，留时间让板载模块把数据按 9600 bit/s 转给 FPGA。
+      await new Promise(resolve => setTimeout(resolve, 24));
+    }
+    if (writable !== target || !connected()) throw new Error("蓝牙连接已断开。");
+    uploaded = samples;
+    settings = { ...settings, mode: 0, wave: 4, frequency: hz, amplitude: level, page: 1,
+                 baseband: 0, externalDemod: 0 };
+    render();
+    status.textContent = "已发送 " + hz + " Hz 手绘波形，请在 J2 核对回放。";
+  } catch (error) {
+    status.textContent = "发送中断。" + (error.message || "重新连接后再发送。");
+  } finally {
+    busy = false;
+    refreshConnection();
+  }
+});
+window.addEventListener("resize", () => { if (drawingOpen) renderDrawing(); });
 connectButton.addEventListener("click", connect);
 disconnectButton.addEventListener("click", () => device?.gatt?.disconnect());
 for (const button of choices) {
